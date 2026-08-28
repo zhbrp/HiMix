@@ -1,7 +1,7 @@
 {
   "name": "himix",
-  "version": "0.1.0",
-  "description": "HiMix —— 功能完善的数字音频工作站 (DAW)",
+  "version": "0.1.0-beta.1",
+  "description": "HiMix —— 功能完善的数字音频工作站 (DAW) — Beta 1",
   "main": "./out/main/index.js",
   "author": "HiMix",
   "license": "MIT",
