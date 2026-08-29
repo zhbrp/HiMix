@@ -1,6 +1,7 @@
 import { useProjectStore } from '@/state/projectStore'
 import { useUIStore } from '@/state/uiStore'
 import { FX_TYPES, FX_DEFS, FX_LABELS } from '@/audio/effects'
+import { fxParamId } from '@/utils/automation'
 import type { FxInstance } from '@shared/types'
 import Slider from './Slider'
 
@@ -79,6 +80,18 @@ export default function EffectsRack(): JSX.Element {
               <div className="fx-params">
                 {def.params.map((p) => (
                   <div key={p.id} className="param-row">
+                    {!isMaster && (
+                      <button
+                        className="fx-auto-btn"
+                        title="为该参数打开自动化轨道"
+                        onClick={() => {
+                          useUIStore.getState().setAutomationParam(trackId!, fxParamId(fx.id, p.id))
+                          useUIStore.getState().setAutomationVisible(trackId!, true)
+                        }}
+                      >
+                        A
+                      </button>
+                    )}
                     <span className="param-label">{p.label}</span>
                     <Slider
                       value={fx.params[p.id] ?? p.default}

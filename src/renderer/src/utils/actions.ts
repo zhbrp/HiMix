@@ -560,8 +560,14 @@ function migrateProject(p: Project): Project {
   project.transport.timeSignature = Array.isArray(project.transport.timeSignature)
     ? project.transport.timeSignature
     : [4, 4]
+  project.master = {
+    volume: project.master?.volume ?? 1,
+    effects: project.master?.effects ?? [],
+    automation: Array.isArray(project.master?.automation) ? project.master.automation : []
+  }
   project.tracks = (project.tracks ?? []).map((t) => ({
     ...t,
+    automation: Array.isArray(t.automation) ? t.automation : [],
     clips: (t.clips ?? []).map((c) => ({ ...c, offset: c.offset ?? 0, gain: c.gain ?? 1 }))
   }))
   return project

@@ -3,8 +3,29 @@ import type { Track } from '@shared/types'
 import { useProjectStore } from '@/state/projectStore'
 import { useMeterStore } from '@/state/meterStore'
 import { useUIStore } from '@/state/uiStore'
+import { useTransportStore } from '@/state/transportStore'
 import { faderToVolume, volumeToFader, formatDb } from '@/utils/format'
+import { upsertPoint } from '@/utils/automation'
+import { getEngine } from '@/audio/instance'
 import Slider from './Slider'
+
+/** 写入模式：播放中在当前位置记录自动化节点（预览提交） */
+function writeAutomationPoint(trackId: string, paramId: string, value: number): void {
+  const ui = useUIStore.getState()
+  ui.setAutomationParam(trackId, paramId)
+  ui.setAutomationVisible(trackId, true)
+  const time = getEngine().position
+  useProjectStore.getState().mutatePreview((d) => {
+    const t = d.tracks.find((x) => x.id === trackId)
+    if (!t) return
+    let lane = t.automation.find((l) => l.paramId === paramId)
+    if (!lane) {
+      lane = { paramId, points: [] }
+      t.automation.push(lane)
+    }
+    lane.points = upsertPoint(lane.points, time, value)
+  })
+}
 
 function Fader({ value, onChange }: { value: number; onChange: (v: number) => void }): JSX.Element {
   const ref = useRef<HTMLDivElement>(null)
@@ -74,6 +95,12 @@ function ChannelStrip({ track, level }: { track: Track; level: number }): JSX.El
   const [name, setName] = useState(track.name)
 
   const previewVolume = (v: number): void => {
+    const ui = useUIStore.getState()
+    const playing = useTransportStore.getState().playing
+    if (ui.automationWrite && playing) {
+      writeAutomationPoint(track.id, 'volume', v)
+      return
+    }
     useProjectStore.getState().mutatePreview((d) => {
       const t = d.tracks.find((x) => x.id === track.id)
       if (t) t.volume = v
@@ -81,6 +108,12 @@ function ChannelStrip({ track, level }: { track: Track; level: number }): JSX.El
   }
 
   const previewPan = (v: number): void => {
+    const ui = useUIStore.getState()
+    const playing = useTransportStore.getState().playing
+    if (ui.automationWrite && playing) {
+      writeAutomationPoint(track.id, 'pan', v)
+      return
+    }
     useProjectStore.getState().mutatePreview((d) => {
       const t = d.tracks.find((x) => x.id === track.id)
       if (t) t.pan = v

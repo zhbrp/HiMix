@@ -16,6 +16,20 @@ export interface TransportSettings {
 export interface MasterSettings {
   volume: number
   effects: FxInstance[]
+  automation: AutomationLane[]
+}
+
+/** 自动化包络节点 */
+export interface AutomationPoint {
+  /** 绝对时间（秒） */
+  time: number
+  value: number
+}
+
+/** 自动化曲线：paramId = 'volume' | 'pan' | 'fx:<fxId>:<paramKey>' */
+export interface AutomationLane {
+  paramId: string
+  points: AutomationPoint[]
 }
 
 export type FxType = 'eq3' | 'compressor' | 'delay' | 'reverb' | 'distortion' | 'filter'
@@ -106,6 +120,7 @@ export interface Track {
   instrument: InstrumentSettings | null
   effects: FxInstance[]
   clips: Clip[]
+  automation: AutomationLane[]
 }
 
 export interface AssetMeta {
@@ -144,7 +159,8 @@ export function createEmptyProject(name = '未命名工程'): Project {
     inputDeviceId: null,
     instrument: null,
     effects: [],
-    clips: []
+    clips: [],
+    automation: []
   }
   return {
     format: PROJECT_FORMAT,
@@ -157,7 +173,7 @@ export function createEmptyProject(name = '未命名工程'): Project {
       loopStart: 0,
       loopEnd: 8
     },
-    master: { volume: 1, effects: [] },
+    master: { volume: 1, effects: [], automation: [] },
     tracks: [track],
     assets: {}
   }

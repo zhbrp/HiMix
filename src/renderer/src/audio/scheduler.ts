@@ -77,6 +77,7 @@ export class Scheduler {
     const to = pos + this.lookahead
     if (to <= from) {
       this.nextSchedulePos = pos
+      eng.applyAutomation(pos)
       return
     }
     const whenBase = now + (from - pos)
@@ -85,6 +86,7 @@ export class Scheduler {
       this.scheduleSegment(seg, whenBase + (seg.absStart - from))
     }
     this.nextSchedulePos = to
+    eng.applyAutomation(pos)
   }
 
   /** 将 [from, to] 拆分为（可能按循环区间包裹的）片段 */

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useProjectStore } from '@/state/projectStore'
 import { useTransportStore } from '@/state/transportStore'
+import { useUIStore } from '@/state/uiStore'
 import { formatBarsBeats, formatClock } from '@/utils/time'
 import { togglePlay, toggleRecord, stopPlayback } from '@/utils/actions'
 
@@ -52,6 +53,7 @@ export default function TransportBar(): JSX.Element {
   const metronomeOn = useTransportStore((s) => s.metronomeOn)
   const position = useTransportStore((s) => s.position)
   const saved = useProjectStore((s) => s.saved)
+  const automationWrite = useUIStore((s) => s.automationWrite)
 
   const { bpm, timeSignature, loopEnabled, loopStart, loopEnd } = project.transport
   const ts = timeSignature
@@ -131,6 +133,13 @@ export default function TransportBar(): JSX.Element {
       </div>
 
       <div className="tb-right">
+        <button
+          className={`tb-btn small ${automationWrite ? 'active' : ''}`}
+          title="自动化写入：播放中拖动音量/声像推子自动记录曲线"
+          onClick={() => useUIStore.getState().setAutomationWrite(!automationWrite)}
+        >
+          ✎ 写入
+        </button>
         <button className={`tb-btn small ${metronomeOn ? 'active' : ''}`} title="节拍器" onClick={() => useTransportStore.getState().toggleMetronome()}>
           节拍器
         </button>

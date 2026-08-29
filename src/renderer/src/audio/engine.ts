@@ -1,12 +1,13 @@
 // 音频引擎：AudioContext 管理、轨道总线图、播放状态、电平表
 
-import type { Project, Track, TransportSettings, InstrumentSettings } from '@shared/types'
+import type { Project, Track, InstrumentSettings, AutomationLane } from '@shared/types'
 import { defaultInstrument } from '@shared/types'
 import { buildFxGroups, fxSignature, type FxNodeGroup } from './effects'
 import { Synth } from './synth'
 import { Metronome } from './metronome'
 import { Scheduler } from './scheduler'
 import { useMeterStore } from '@/state/meterStore'
+import { interpolate, paramRange } from '@/utils/automation'
 
 interface TrackGraph {
   trackId: string
@@ -50,6 +51,9 @@ export class AudioEngine {
   private bpm = 120
   private ts: [number, number] = [4, 4]
   private _metronomeOn = false
+
+  /** 自动化参数 setter 注册表：ref(trackId|'master') -> paramId -> setter */
+  private autoSetters = new Map<string, Map<string, (v: number) => void>>()
 
   /** 当前工程引用（调度器使用） */
   projectRef: Project
@@ -142,6 +146,7 @@ export class AudioEngine {
       this._anchorTime = this.ctx.currentTime
     }
     this.scheduler.reset()
+    this.applyAutomation(this.position)
   }
 
   togglePlay(): boolean {
@@ -223,6 +228,89 @@ export class AudioEngine {
     }
 
     this.updateGates(project)
+    this.rebuildAutoSetters(project)
+    this.applyAutomation(this.position)
+  }
+
+  // ---------- 自动化 ----------
+
+  /** 构建参数 setter 注册表（syncProject 后调用，成本低） */
+  private rebuildAutoSetters(project: Project): void {
+    const setters = new Map<string, Map<string, (v: number) => void>>()
+
+    // 主输出
+    const masterMap = new Map<string, (v: number) => void>()
+    masterMap.set('volume', (v) => {
+      this.masterGain.gain.setTargetAtTime(clamp(v, 0, 1.5), this.ctx.currentTime, 0.02)
+    })
+    project.master.effects.forEach((fx, i) => {
+      const grp = this.masterFxGroups[i]
+      if (!grp) return
+      for (const key of Object.keys(grp.automation)) {
+        masterMap.set(`fx:${fx.id}:${key}`, (v) => {
+          const f = this.projectRef.master.effects.find((x) => x.id === fx.id)
+          const g = this.masterFxGroups[this.projectRef.master.effects.indexOf(f!)]
+          if (g && f) g.patch({ ...f.params, [key]: v }, f.mix)
+        })
+      }
+    })
+    setters.set('master', masterMap)
+
+    // 各轨道
+    for (const track of project.tracks) {
+      const map = new Map<string, (v: number) => void>()
+      const g = this.graphs.get(track.id)
+      if (!g) continue
+      map.set('volume', (v) => {
+        g.vol.gain.setTargetAtTime(clamp(v, 0, 1.5), this.ctx.currentTime, 0.02)
+      })
+      map.set('pan', (v) => {
+        g.pan.pan.setTargetAtTime(clamp(v, -1, 1), this.ctx.currentTime, 0.02)
+      })
+      track.effects.forEach((fx, i) => {
+        const grp = g.fxGroups[i]
+        if (!grp) return
+        for (const key of Object.keys(grp.automation)) {
+          map.set(`fx:${fx.id}:${key}`, (v) => {
+            const trackRef = this.projectRef.tracks.find((t) => t.id === track.id)
+            const graph = trackRef ? this.graphs.get(track.id) : undefined
+            const idx = trackRef?.effects.findIndex((f) => f.id === fx.id) ?? -1
+            const f = trackRef?.effects[idx]
+            const group = graph?.fxGroups[idx]
+            if (group && f) group.patch({ ...f.params, [key]: v }, f.mix)
+          })
+        }
+      })
+      setters.set(track.id, map)
+    }
+
+    this.autoSetters = setters
+  }
+
+  /** 按当前播放位置应用所有自动化曲线（控制速率，scheduler tick 与 seek 时调用） */
+  applyAutomation(position: number): void {
+    const project = this.projectRef
+    this.applyLaneAutomation('master', project.master.automation, position, null)
+    for (const track of project.tracks) {
+      this.applyLaneAutomation(track.id, track.automation, position, track)
+    }
+  }
+
+  private applyLaneAutomation(
+    ref: string,
+    lanes: AutomationLane[],
+    position: number,
+    track: Track | null
+  ): void {
+    const setters = this.autoSetters.get(ref)
+    if (!setters) return
+    for (const lane of lanes) {
+      if (lane.points.length === 0) continue
+      const v = interpolate(lane.points, position)
+      if (v === null) continue
+      const setter = setters.get(lane.paramId)
+      if (setter) setter(clampParam(lane.paramId, track, v))
+    }
   }
 
   private createTrackGraph(track: Track): TrackGraph {
@@ -360,4 +448,14 @@ function readPeak(analyser: AnalyserNode): number {
 
 function mod(n: number, m: number): number {
   return ((n % m) + m) % m
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, v))
+}
+
+function clampParam(paramId: string, track: Track | null, v: number): number {
+  const range = paramRange(track, paramId)
+  if (!range) return v
+  return Math.min(range.max, Math.max(range.min, v))
 }

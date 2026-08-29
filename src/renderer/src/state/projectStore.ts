@@ -1,9 +1,10 @@
 import { create } from 'zustand'
-import type { Project, Track, Clip, FxInstance, InstrumentSettings, AudioClip } from '@shared/types'
+import type { Project, Track, Clip, FxInstance, InstrumentSettings, AudioClip, AutomationLane } from '@shared/types'
 import { createEmptyProject, cloneProject, uid, defaultInstrument, PROJECT_FORMAT, PROJECT_VERSION } from '@shared/types'
 import { useHistoryStore } from './historyStore'
 import { useSelectionStore } from './selectionStore'
 import { splitMidiClip, trimMidiLeft, trimMidiRight, clipDurationFromNotes } from '@/utils/notes'
+import { upsertPoint, movePoint as moveAutoPoint, deletePoint as deleteAutoPoint, ensureLane, clampAutomationValue } from '@/utils/automation'
 
 let autosaveTimer: ReturnType<typeof setTimeout> | null = null
 
@@ -54,6 +55,13 @@ interface ProjectState {
   splitAudioClip: (trackId: string, clipId: string, atTime: number) => void
   resizeClip: (trackId: string, clipId: string, edge: 'left' | 'right', newStart: number, newDuration: number, offset: number) => void
   editMidiNotes: (trackId: string, clipId: string, fn: (notes: import('@shared/types').Note[]) => void) => void
+
+  // 自动化
+  upsertAutomationPoint: (ref: string, paramId: string, time: number, value: number) => void
+  moveAutomationPoint: (ref: string, paramId: string, index: number, time: number, value: number) => void
+  deleteAutomationPoint: (ref: string, paramId: string, index: number) => void
+  clearAutomationLane: (ref: string, paramId: string) => void
+  setAutomationLaneParam: (ref: string, paramId: string) => void
 
   // 工程级
   setBpm: (bpm: number) => void
@@ -173,7 +181,8 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           inputDeviceId: null,
           instrument: type === 'midi' ? defaultInstrument() : null,
           effects: [],
-          clips: []
+          clips: [],
+          automation: []
         }
         draft.tracks.push(track)
       })
@@ -440,6 +449,49 @@ export const useProjectStore = create<ProjectState>((set, get) => {
           fn(c.notes)
           c.duration = Math.max(c.duration, clipDurationFromNotes(c.notes))
         }
+      })
+    },
+
+    upsertAutomationPoint: (ref, paramId, time, value) => {
+      mutate((draft) => {
+        const lanes = ref === 'master' ? draft.master.automation : findTrack(draft, ref)?.automation
+        if (!lanes) return
+        const track = ref === 'master' ? null : (findTrack(draft, ref) ?? null)
+        const lane = ensureLane(lanes, paramId)
+        lane.points = upsertPoint(lane.points, time, clampAutomationValue(track, paramId, value))
+      })
+    },
+
+    moveAutomationPoint: (ref, paramId, index, time, value) => {
+      mutatePreview((draft) => {
+        const lanes = ref === 'master' ? draft.master.automation : findTrack(draft, ref)?.automation
+        const lane = lanes?.find((l) => l.paramId === paramId)
+        if (!lane) return
+        const track = ref === 'master' ? null : (findTrack(draft, ref) ?? null)
+        lane.points = moveAutoPoint(lane.points, index, time, clampAutomationValue(track, paramId, value))
+      })
+    },
+
+    deleteAutomationPoint: (ref, paramId, index) => {
+      mutate((draft) => {
+        const lanes = ref === 'master' ? draft.master.automation : findTrack(draft, ref)?.automation
+        const lane = lanes?.find((l) => l.paramId === paramId)
+        if (lane) lane.points = deleteAutoPoint(lane.points, index)
+      })
+    },
+
+    clearAutomationLane: (ref, paramId) => {
+      mutate((draft) => {
+        const lanes = ref === 'master' ? draft.master.automation : findTrack(draft, ref)?.automation
+        const lane = lanes?.find((l) => l.paramId === paramId)
+        if (lane) lane.points = []
+      })
+    },
+
+    setAutomationLaneParam: (ref, paramId) => {
+      mutate((draft) => {
+        const lanes = ref === 'master' ? draft.master.automation : findTrack(draft, ref)?.automation
+        if (lanes) ensureLane(lanes, paramId)
       })
     },
 

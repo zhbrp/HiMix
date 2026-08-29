@@ -22,12 +22,19 @@ interface UIState {
   autoScroll: boolean
   audioInputs: MediaDeviceInfo[]
   midiAvailable: boolean
+  automationVisible: Record<string, boolean>
+  automationParam: Record<string, string>
+  automationWrite: boolean
   toggleLibrary: () => void
   toggleMixer: () => void
   togglePianoRoll: () => void
   setPianoRollOpen: (v: boolean) => void
   setFxTrack: (trackId: string | null) => void
   setInstrumentTrack: (trackId: string | null) => void
+  toggleAutomationVisible: (trackId: string) => void
+  setAutomationVisible: (trackId: string, v: boolean) => void
+  setAutomationParam: (trackId: string, paramId: string) => void
+  setAutomationWrite: (v: boolean) => void
   setZoomX: (v: number) => void
   setTrackHeight: (v: number) => void
   setSnapDivision: (d: SnapDivision) => void
@@ -57,12 +64,22 @@ export const useUIStore = create<UIState>((set, get) => ({
   autoScroll: true,
   audioInputs: [],
   midiAvailable: false,
+  automationVisible: {},
+  automationParam: {},
+  automationWrite: false,
   toggleLibrary: () => set({ libraryOpen: !get().libraryOpen }),
   toggleMixer: () => set({ mixerOpen: !get().mixerOpen }),
   togglePianoRoll: () => set({ pianoRollOpen: !get().pianoRollOpen }),
   setPianoRollOpen: (v) => set({ pianoRollOpen: v }),
   setFxTrack: (trackId) => set({ fxTrackId: trackId }),
   setInstrumentTrack: (trackId) => set({ instrumentTrackId: trackId }),
+  toggleAutomationVisible: (trackId) =>
+    set({ automationVisible: { ...get().automationVisible, [trackId]: !get().automationVisible[trackId] } }),
+  setAutomationVisible: (trackId, v) =>
+    set({ automationVisible: { ...get().automationVisible, [trackId]: v } }),
+  setAutomationParam: (trackId, paramId) =>
+    set({ automationParam: { ...get().automationParam, [trackId]: paramId } }),
+  setAutomationWrite: (v) => set({ automationWrite: v }),
   setZoomX: (v) => set({ zoomX: Math.min(800, Math.max(8, v)) }),
   setTrackHeight: (v) => set({ trackHeight: Math.min(200, Math.max(40, v)) }),
   setSnapDivision: (d) => set({ snapDivision: d }),

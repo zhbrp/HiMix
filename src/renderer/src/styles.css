@@ -376,6 +376,91 @@ button {
   width: 100%;
 }
 
+.track-body {
+  position: relative;
+}
+
+.track-body .lane {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+/* 自动化轨道 */
+.auto-lane {
+  position: absolute;
+  left: 0;
+  border-top: 1px solid var(--border);
+}
+
+.auto-lane-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 6px;
+  height: 22px;
+  background: rgba(96, 165, 250, 0.06);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.auto-param-select {
+  height: 18px;
+  font-size: 10.5px;
+  padding: 0 4px;
+  max-width: 200px;
+  background: var(--bg4);
+}
+
+.auto-clear {
+  height: 18px;
+  padding: 0 8px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  background: var(--bg4);
+  font-size: 10.5px;
+  color: var(--text-dim);
+}
+
+.auto-clear:hover:not(:disabled) {
+  color: var(--red);
+  border-color: var(--red);
+}
+
+.auto-clear:disabled {
+  opacity: 0.4;
+}
+
+.auto-hint {
+  margin-left: auto;
+  font-size: 10px;
+  color: var(--text-dim);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.auto-canvas {
+  display: block;
+  cursor: crosshair;
+}
+
+/* 效果参数自动化按钮 */
+.fx-auto-btn {
+  flex: 0 0 18px;
+  height: 18px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  background: var(--bg4);
+  color: var(--text-dim);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.fx-auto-btn:hover {
+  color: var(--accent2);
+  border-color: var(--accent2);
+}
+
 .track-strip-wrap {
   position: sticky;
   left: 0;

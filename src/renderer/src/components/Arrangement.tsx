@@ -10,6 +10,7 @@ import { getEngine } from '@/audio/instance'
 import { seekTo, importFileList } from '@/utils/actions'
 import TrackStrip from './TrackStrip'
 import ClipView from './ClipView'
+import AutomationLane, { AUTO_LANE_H } from './AutomationLane'
 
 export const HEADER_W = 190
 export const RULER_H = 30
@@ -46,6 +47,7 @@ export default function Arrangement(): JSX.Element {
   const zoomX = useUIStore((s) => s.zoomX)
   const trackHeight = useUIStore((s) => s.trackHeight)
   const snapDivision = useUIStore((s) => s.snapDivision)
+  const automationVisible = useUIStore((s) => s.automationVisible)
   const addTrack = useProjectStore((s) => s.addTrack)
   const setLoop = useProjectStore((s) => s.setLoop)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -57,7 +59,18 @@ export default function Arrangement(): JSX.Element {
   const ts = timeSignature
   const timelineWidth = Math.max(projectLength(project) * zoomX + 600, 2000)
   const contentWidth = HEADER_W + timelineWidth
-  const contentHeight = RULER_H + project.tracks.length * trackHeight
+
+  // 轨道行累计高度（含可见的自动化轨道）
+  const rowTops: number[] = []
+  const rowHeights: number[] = []
+  let acc = RULER_H
+  for (const track of project.tracks) {
+    rowTops.push(acc)
+    const h = trackHeight + (automationVisible[track.id] ? AUTO_LANE_H : 0)
+    rowHeights.push(h)
+    acc += h
+  }
+  const contentHeight = acc
   const beatSec = beatToSecond(1, bpm)
   const beatsPerBar = ts[0]
 
@@ -203,8 +216,13 @@ export default function Arrangement(): JSX.Element {
     if (!sc) return
     const rect = sc.getBoundingClientRect()
     const sec = (e.clientX - rect.left + sc.scrollLeft - HEADER_W) / zoomX
-    const trackIndex = Math.floor((e.clientY - rect.top + sc.scrollTop - RULER_H) / trackHeight)
-    const track = project.tracks[Math.max(0, Math.min(trackIndex, project.tracks.length - 1))]
+    let yOff = e.clientY - rect.top + sc.scrollTop - RULER_H
+    let idx = 0
+    while (idx < rowHeights.length && yOff > rowHeights[idx]) {
+      yOff -= rowHeights[idx]
+      idx++
+    }
+    const track = project.tracks[Math.min(idx, project.tracks.length - 1)]
     void importFileList(files, sec, track?.id)
   }
 
@@ -289,18 +307,19 @@ export default function Arrangement(): JSX.Element {
           </div>
 
           {project.tracks.map((track, i) => (
-            <div
-              key={track.id}
-              className="track-row"
-              style={{ top: RULER_H + i * trackHeight, height: trackHeight }}
-            >
-              <div className="track-strip-wrap" style={{ height: trackHeight }}>
+            <div key={track.id} className="track-row" style={{ top: rowTops[i], height: rowHeights[i] }}>
+              <div className="track-strip-wrap" style={{ height: rowHeights[i] }}>
                 <TrackStrip track={track} index={i} />
               </div>
-              <div className="lane" style={{ width: timelineWidth, height: trackHeight }} onPointerDown={onLanePointerDown}>
-                {track.clips.map((clip) => (
-                  <ClipView key={clip.id} track={track} clip={clip} zoomX={zoomX} trackHeight={trackHeight} />
-                ))}
+              <div className="track-body" style={{ width: timelineWidth, height: rowHeights[i] }}>
+                <div className="lane" style={{ width: timelineWidth, height: trackHeight }} onPointerDown={onLanePointerDown}>
+                  {track.clips.map((clip) => (
+                    <ClipView key={clip.id} track={track} clip={clip} zoomX={zoomX} trackHeight={trackHeight} />
+                  ))}
+                </div>
+                {automationVisible[track.id] && (
+                  <AutomationLane track={track} zoomX={zoomX} bpm={bpm} ts={ts} width={timelineWidth} top={trackHeight} />
+                )}
               </div>
             </div>
           ))}

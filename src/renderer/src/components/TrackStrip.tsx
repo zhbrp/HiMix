@@ -14,6 +14,7 @@ export default function TrackStrip({ track, index }: { track: Track; index: numb
   const audioInputs = useUIStore((s) => s.audioInputs)
   const fxOpen = useUIStore((s) => s.fxTrackId === track.id)
   const instOpen = useUIStore((s) => s.instrumentTrackId === track.id)
+  const autoOpen = useUIStore((s) => s.automationVisible[track.id] ?? false)
 
   const [name, setName] = useState(track.name)
   useEffect(() => setName(track.name), [track.name])
@@ -59,6 +60,13 @@ export default function TrackStrip({ track, index }: { track: Track; index: numb
         </button>
       </div>
       <div className="ts-actions">
+        <button
+          className={`ts-btn ${autoOpen ? 'active' : ''}`}
+          title="自动化包络轨道"
+          onClick={() => useUIStore.getState().toggleAutomationVisible(track.id)}
+        >
+          Auto
+        </button>
         <button className={`ts-btn ${fxOpen ? 'active' : ''}`} title="效果器" onClick={() => setFxTrack(fxOpen ? null : track.id)}>
           FX
         </button>

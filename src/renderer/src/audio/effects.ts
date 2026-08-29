@@ -90,6 +90,8 @@ function getParam(fx: FxInstance, id: string, def: number): number {
 export interface FxNodeGroup {
   input: AudioNode
   output: AudioNode
+  /** 可就地自动化的 AudioParam 映射（paramKey -> AudioParam） */
+  automation: Record<string, AudioParam>
   /** 就地更新参数与湿干比（不重建节点） */
   patch: (params: Record<string, number>, mix: number) => void
 }
@@ -116,6 +118,15 @@ function buildFxNode(ctx: BaseAudioContext, fx: FxInstance): FxNodeGroup {
       return {
         input: low,
         output: high,
+        automation: {
+          lowGain: low.gain,
+          lowFreq: low.frequency,
+          midGain: mid.gain,
+          midFreq: mid.frequency,
+          midQ: mid.Q,
+          highGain: high.gain,
+          highFreq: high.frequency
+        },
         patch: (p) => {
           low.frequency.value = getParam({ ...fx, params: p }, 'lowFreq', 250)
           low.gain.value = getParam({ ...fx, params: p }, 'lowGain', 0)
@@ -140,6 +151,14 @@ function buildFxNode(ctx: BaseAudioContext, fx: FxInstance): FxNodeGroup {
       return {
         input: comp,
         output: makeup,
+        automation: {
+          threshold: comp.threshold,
+          ratio: comp.ratio,
+          knee: comp.knee,
+          attack: comp.attack,
+          release: comp.release,
+          makeup: makeup.gain
+        },
         patch: (p) => {
           const params = { ...fx.params, ...p }
           comp.threshold.value = params.threshold ?? -18
@@ -168,6 +187,11 @@ function buildFxNode(ctx: BaseAudioContext, fx: FxInstance): FxNodeGroup {
       return {
         input,
         output: tone,
+        automation: {
+          time: delay.delayTime,
+          feedback: feedback.gain,
+          tone: tone.frequency
+        },
         patch: (p) => {
           const params = { ...fx.params, ...p }
           delay.delayTime.value = params.time ?? 0.375
@@ -182,6 +206,7 @@ function buildFxNode(ctx: BaseAudioContext, fx: FxInstance): FxNodeGroup {
       return {
         input: conv,
         output: conv,
+        automation: {},
         patch: (p) => {
           const params = { ...fx.params, ...p }
           const decay = params.decay ?? 1.8
@@ -201,6 +226,7 @@ function buildFxNode(ctx: BaseAudioContext, fx: FxInstance): FxNodeGroup {
       return {
         input: ws,
         output: out,
+        automation: { output: out.gain },
         patch: (p) => {
           const params = { ...fx.params, ...p }
           ws.curve = makeDistortionCurve(params.drive ?? 8)
@@ -216,6 +242,7 @@ function buildFxNode(ctx: BaseAudioContext, fx: FxInstance): FxNodeGroup {
       return {
         input: f,
         output: f,
+        automation: { cutoff: f.frequency, q: f.Q },
         patch: (p) => {
           const params = { ...fx.params, ...p }
           f.frequency.value = params.cutoff ?? 8000
@@ -240,7 +267,7 @@ function makeDistortionCurve(drive: number): Float32Array<ArrayBuffer> {
 /** 带湿/干混合的效果组 */
 export function buildFxGroup(ctx: BaseAudioContext, fx: FxInstance): FxNodeGroup {
   const input = ctx.createGain()
-  if (!fx.enabled) return { input, output: input, patch: () => undefined }
+  if (!fx.enabled) return { input, output: input, automation: {}, patch: () => undefined }
 
   const dry = ctx.createGain()
   const wet = ctx.createGain()
@@ -261,6 +288,7 @@ export function buildFxGroup(ctx: BaseAudioContext, fx: FxInstance): FxNodeGroup
   return {
     input,
     output: sum,
+    automation: node.automation,
     patch: (params, mix) => {
       node.patch(params, mix)
       applyMix(mix)
